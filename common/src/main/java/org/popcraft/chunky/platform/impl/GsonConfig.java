@@ -90,6 +90,21 @@ public class GsonConfig implements Config {
     }
 
     @Override
+    public int getTurboMaxPerRegionInFlight() {
+        return 8;
+    }
+
+    @Override
+    public boolean isTurboSkipRegionCacheCheck() {
+        return true;
+    }
+
+    @Override
+    public boolean isTurboSkipShapeCheck() {
+        return true;
+    }
+
+    @Override
     public void reload() {
         try (final Reader reader = Files.newBufferedReader(savePath)) {
             configModel = GSON.fromJson(reader, ConfigModel.class);

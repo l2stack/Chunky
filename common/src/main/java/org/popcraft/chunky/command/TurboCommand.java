@@ -110,7 +110,7 @@ public class TurboCommand implements ChunkyCommand {
         if (configured > 0) {
             return configured;
         }
-        return Runtime.getRuntime().availableProcessors() * 16;
+        return Math.max(512, Runtime.getRuntime().availableProcessors() * 128);
     }
 
     @Override

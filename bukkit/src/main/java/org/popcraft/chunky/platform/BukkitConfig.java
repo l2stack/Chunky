@@ -88,6 +88,21 @@ public class BukkitConfig implements Config {
     }
 
     @Override
+    public int getTurboMaxPerRegionInFlight() {
+        return plugin.getConfig().getInt("turbo-mode.max-per-region-in-flight", 8);
+    }
+
+    @Override
+    public boolean isTurboSkipRegionCacheCheck() {
+        return plugin.getConfig().getBoolean("turbo-mode.skip-region-cache-check", true);
+    }
+
+    @Override
+    public boolean isTurboSkipShapeCheck() {
+        return plugin.getConfig().getBoolean("turbo-mode.skip-shape-check", true);
+    }
+
+    @Override
     public void reload() {
         plugin.reloadConfig();
     }

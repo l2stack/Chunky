@@ -27,5 +27,11 @@ public interface Config {
 
     int getTurboUpdateInterval();
 
+    int getTurboMaxPerRegionInFlight();
+
+    boolean isTurboSkipRegionCacheCheck();
+
+    boolean isTurboSkipShapeCheck();
+
     void reload();
 }

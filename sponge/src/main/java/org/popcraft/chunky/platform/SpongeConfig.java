@@ -134,6 +134,21 @@ public class SpongeConfig implements Config {
     }
 
     @Override
+    public int getTurboMaxPerRegionInFlight() {
+        return 8;
+    }
+
+    @Override
+    public boolean isTurboSkipRegionCacheCheck() {
+        return true;
+    }
+
+    @Override
+    public boolean isTurboSkipShapeCheck() {
+        return true;
+    }
+
+    @Override
     public void reload() {
         try {
             this.rootNode = configLoader.load();
