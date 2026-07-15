@@ -20,6 +20,7 @@ public final class ChunkIteratorFactory {
             case PatternType.SPIRAL -> new SpiralChunkIterator(selection, count);
             case PatternType.CSV -> new CsvChunkIterator(selection, count);
             case PatternType.CONCENTRIC -> new ConcentricChunkIterator(selection, count);
+            case PatternType.TURBO -> new TurboChunkIterator(selection, count);
             default -> new RegionChunkIterator(selection, count);
         };
     }

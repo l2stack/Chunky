@@ -71,6 +71,9 @@ permissions:
   chunky.command.start:
     default: op
     children: [chunky.command]
+  chunky.command.turbo:
+    default: op
+    children: [chunky.command]
   chunky.command.trim:
     default: op
     children: [chunky.command]
@@ -101,5 +104,6 @@ permissions:
       - chunky.command.silent
       - chunky.command.spawn
       - chunky.command.start
+      - chunky.command.turbo
       - chunky.command.worldborder
       - chunky.command.world

@@ -21,5 +21,11 @@ public interface Config {
 
     void setUpdateInterval(int updateInterval);
 
+    int getTurboMaxWorkingCount();
+
+    boolean isTurboSkipChunkGeneratedCheck();
+
+    int getTurboUpdateInterval();
+
     void reload();
 }

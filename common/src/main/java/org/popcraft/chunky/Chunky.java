@@ -22,6 +22,7 @@ import org.popcraft.chunky.command.SilentCommand;
 import org.popcraft.chunky.command.SpawnCommand;
 import org.popcraft.chunky.command.StartCommand;
 import org.popcraft.chunky.command.TrimCommand;
+import org.popcraft.chunky.command.TurboCommand;
 import org.popcraft.chunky.command.WorldBorderCommand;
 import org.popcraft.chunky.command.WorldCommand;
 import org.popcraft.chunky.event.EventBus;
@@ -45,6 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class Chunky {
     private final Server server;
@@ -57,6 +59,7 @@ public class Chunky {
     private final Map<String, TrimCommand.Task> trimTasks = new ConcurrentHashMap<>();
     private final Map<String, PendingAction> pendingActions = new HashMap<>();
     private final RegionCache regionCache = new RegionCache();
+    private final AtomicInteger turboTaskCount = new AtomicInteger();
     private final double limit;
     private final Version version;
     private final Map<String, ChunkyCommand> commands;
@@ -122,6 +125,7 @@ public class Chunky {
         commandMap.put(CommandLiteral.SILENT, new SilentCommand(this));
         commandMap.put(CommandLiteral.SPAWN, new SpawnCommand(this));
         commandMap.put(CommandLiteral.START, new StartCommand(this));
+        commandMap.put(CommandLiteral.TURBO, new TurboCommand(this));
         commandMap.put(CommandLiteral.TRIM, new TrimCommand(this));
         commandMap.put(CommandLiteral.WORLDBORDER, new WorldBorderCommand(this));
         commandMap.put(CommandLiteral.WORLD, new WorldCommand(this));
@@ -192,5 +196,17 @@ public class Chunky {
 
     public ChunkyAPI getApi() {
         return api;
+    }
+
+    public boolean isTurboModeActive() {
+        return turboTaskCount.get() > 0;
+    }
+
+    public void registerTurboTask() {
+        turboTaskCount.incrementAndGet();
+    }
+
+    public void unregisterTurboTask() {
+        turboTaskCount.updateAndGet(count -> Math.max(0, count - 1));
     }
 }

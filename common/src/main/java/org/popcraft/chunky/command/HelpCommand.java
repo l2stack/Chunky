@@ -14,6 +14,7 @@ public class HelpCommand implements ChunkyCommand {
     private final Chunky chunky;
     private final List<String> helpCommands = List.of(
             CommandLiteral.START,
+            CommandLiteral.TURBO,
             CommandLiteral.PAUSE,
             CommandLiteral.CONTINUE,
             CommandLiteral.CANCEL,
@@ -42,6 +43,9 @@ public class HelpCommand implements ChunkyCommand {
     public void execute(final Sender sender, final CommandArguments arguments) {
         final List<String> visibleCommands = new ArrayList<>();
         for (final String command : helpCommands) {
+            if (CommandLiteral.TURBO.equals(command) && !chunky.getServer().isTurboSupported()) {
+                continue;
+            }
             if (chunky.getCommands().containsKey(command)) {
                 visibleCommands.add(command);
             }

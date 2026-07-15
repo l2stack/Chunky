@@ -6,6 +6,7 @@ import org.popcraft.chunky.event.task.GenerationTaskFinishEvent;
 import org.popcraft.chunky.event.task.GenerationTaskUpdateEvent;
 import org.popcraft.chunky.iterator.ChunkIterator;
 import org.popcraft.chunky.iterator.ChunkIteratorFactory;
+import org.popcraft.chunky.iterator.PatternType;
 import org.popcraft.chunky.platform.Sender;
 import org.popcraft.chunky.shape.Shape;
 import org.popcraft.chunky.shape.ShapeFactory;
@@ -22,12 +23,14 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class GenerationTask implements Runnable {
-    private static final int MAX_WORKING_COUNT = Input.tryInteger(System.getProperty("chunky.maxWorkingCount")).orElse(50);
+    private static final int DEFAULT_MAX_WORKING_COUNT = Input.tryInteger(System.getProperty("chunky.maxWorkingCount")).orElse(50);
     private static final double SAMPLE_INTERVAL = 1000d * Math.max(Input.tryInteger(System.getProperty("chunky.sampleInterval")).orElse(30), 30);
     private static final double SAMPLE_SUB_INTERVAL = SAMPLE_INTERVAL / 30;
     private final Chunky chunky;
     private final Selection selection;
     private final Shape shape;
+    private final boolean turboMode;
+    private final int maxWorkingCount;
     private final AtomicLong startTime = new AtomicLong();
     private final AtomicLong updateTime = new AtomicLong();
     private final AtomicLong finishedChunks = new AtomicLong();
@@ -39,7 +42,7 @@ public class GenerationTask implements Runnable {
     private long prevTime;
 
     public GenerationTask(final Chunky chunky, final Selection selection, final long count, final long time, final boolean cancelled) {
-        this(chunky, selection);
+        this(chunky, selection, PatternType.TURBO.equals(selection.pattern().getType()));
         this.chunkIterator = ChunkIteratorFactory.getChunkIterator(selection, count);
         this.finishedChunks.set(count);
         this.cancelled = cancelled;
@@ -47,12 +50,26 @@ public class GenerationTask implements Runnable {
     }
 
     public GenerationTask(final Chunky chunky, final Selection selection) {
+        this(chunky, selection, PatternType.TURBO.equals(selection.pattern().getType()));
+    }
+
+    public GenerationTask(final Chunky chunky, final Selection selection, final boolean turboMode) {
         this.chunky = chunky;
         this.selection = selection;
+        this.turboMode = turboMode;
+        this.maxWorkingCount = turboMode ? resolveTurboMaxWorkingCount(chunky) : DEFAULT_MAX_WORKING_COUNT;
         this.chunkIterator = ChunkIteratorFactory.getChunkIterator(selection);
         this.shape = ShapeFactory.getShape(selection);
         this.progress = new Progress(selection.world().getName());
         this.worldState = chunky.getRegionCache().getWorld(selection.world().getName());
+    }
+
+    private static int resolveTurboMaxWorkingCount(final Chunky chunky) {
+        final int configured = chunky.getConfig().getTurboMaxWorkingCount();
+        if (configured > 0) {
+            return configured;
+        }
+        return Runtime.getRuntime().availableProcessors() * 16;
     }
 
     private synchronized void update(final int chunkX, final int chunkZ, final boolean loaded) {
@@ -103,8 +120,9 @@ public class GenerationTask implements Runnable {
             chunky.getEventBus().call(new GenerationTaskUpdateEvent(this));
             return;
         }
-        final boolean silentMode = chunky.getConfig().isSilent();
-        final boolean updateIntervalElapsed = ((currentTime - updateTime.get()) / 1e3) > chunky.getConfig().getUpdateInterval();
+        final boolean silentMode = chunky.getConfig().isSilent() || turboMode;
+        final int updateInterval = turboMode ? chunky.getConfig().getTurboUpdateInterval() : chunky.getConfig().getUpdateInterval();
+        final boolean updateIntervalElapsed = ((currentTime - updateTime.get()) / 1e3) > updateInterval;
         if (updateIntervalElapsed) {
             if (!silentMode) {
                 progress.sendUpdate(chunky.getServer().getConsole());
@@ -117,57 +135,71 @@ public class GenerationTask implements Runnable {
     @Override
     public void run() {
         final String poolThreadName = Thread.currentThread().getName();
-        Thread.currentThread().setName(String.format("Chunky-%s Thread", selection.world().getName()));
-        if (!chunkIterator.process()) {
-            stop(true);
+        Thread.currentThread().setName(String.format("Chunky-%s%s Thread", selection.world().getName(), turboMode ? "-Turbo" : ""));
+        if (turboMode) {
+            chunky.registerTurboTask();
         }
-        final Semaphore working = new Semaphore(MAX_WORKING_COUNT);
-        final boolean forceLoadExistingChunks = chunky.getConfig().isForceLoadExistingChunks();
-        startTime.set(System.currentTimeMillis());
-        while (!stopped && chunkIterator.hasNext()) {
-            final ChunkCoordinate chunk = chunkIterator.next();
-            final int chunkCenterX = (chunk.x() << 4) + 8;
-            final int chunkCenterZ = (chunk.z() << 4) + 8;
-            if (!shape.isBounding(chunkCenterX, chunkCenterZ)) {
-                update(chunk.x(), chunk.z(), false);
-                continue;
+        try {
+            if (!chunkIterator.process()) {
+                stop(true);
             }
-            if (!forceLoadExistingChunks && worldState.isGenerated(chunk.x(), chunk.z())) {
-                update(chunk.x(), chunk.z(), false);
-                continue;
-            }
-            try {
-                working.acquire();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                stop(cancelled);
-                break;
-            }
-            final CompletableFuture<Boolean> isChunkGenerated = forceLoadExistingChunks ?
-                    CompletableFuture.completedFuture(false) :
-                    selection.world().isChunkGenerated(chunk.x(), chunk.z());
-            isChunkGenerated
-                    .thenCompose(generated -> {
+            final Semaphore working = new Semaphore(maxWorkingCount);
+            final boolean forceLoadExistingChunks = chunky.getConfig().isForceLoadExistingChunks();
+            final boolean skipChunkGeneratedCheck = turboMode && chunky.getConfig().isTurboSkipChunkGeneratedCheck();
+            startTime.set(System.currentTimeMillis());
+            while (!stopped && chunkIterator.hasNext()) {
+                final ChunkCoordinate chunk = chunkIterator.next();
+                final int chunkCenterX = (chunk.x() << 4) + 8;
+                final int chunkCenterZ = (chunk.z() << 4) + 8;
+                if (!shape.isBounding(chunkCenterX, chunkCenterZ)) {
+                    update(chunk.x(), chunk.z(), false);
+                    continue;
+                }
+                if (!forceLoadExistingChunks && worldState.isGenerated(chunk.x(), chunk.z())) {
+                    update(chunk.x(), chunk.z(), false);
+                    continue;
+                }
+                try {
+                    working.acquire();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    stop(cancelled);
+                    break;
+                }
+                final CompletableFuture<Void> chunkFuture;
+                if (skipChunkGeneratedCheck) {
+                    chunkFuture = selection.world().getChunkAtAsync(chunk.x(), chunk.z());
+                } else {
+                    final CompletableFuture<Boolean> isChunkGenerated = forceLoadExistingChunks ?
+                            CompletableFuture.completedFuture(false) :
+                            selection.world().isChunkGenerated(chunk.x(), chunk.z());
+                    chunkFuture = isChunkGenerated.thenCompose(generated -> {
                         if (Boolean.TRUE.equals(generated)) {
                             return CompletableFuture.completedFuture(null);
-                        } else {
-                            return selection.world().getChunkAtAsync(chunk.x(), chunk.z());
                         }
-                    }).whenComplete((ignored, throwable) -> {
-                        working.release();
-                        update(chunk.x(), chunk.z(), true);
+                        return selection.world().getChunkAtAsync(chunk.x(), chunk.z());
                     });
+                }
+                chunkFuture.whenComplete((ignored, throwable) -> {
+                    working.release();
+                    update(chunk.x(), chunk.z(), true);
+                });
+            }
+            if (stopped) {
+                chunky.getServer().getConsole().sendMessagePrefixed(TranslationKey.TASK_STOPPED, selection.world().getName());
+            } else {
+                cancelled = true;
+            }
+            chunky.getTaskLoader().saveTask(this);
+            chunky.getGenerationTasks().remove(selection.world().getName());
+            chunky.getEventBus().call(new GenerationTaskFinishEvent(this));
+            chunky.getEventBus().call(new GenerationCompleteEvent(selection.world().getName()));
+        } finally {
+            if (turboMode) {
+                chunky.unregisterTurboTask();
+            }
+            Thread.currentThread().setName(poolThreadName);
         }
-        if (stopped) {
-            chunky.getServer().getConsole().sendMessagePrefixed(TranslationKey.TASK_STOPPED, selection.world().getName());
-        } else {
-            cancelled = true;
-        }
-        chunky.getTaskLoader().saveTask(this);
-        chunky.getGenerationTasks().remove(selection.world().getName());
-        Thread.currentThread().setName(poolThreadName);
-        chunky.getEventBus().call(new GenerationTaskFinishEvent(this));
-        chunky.getEventBus().call(new GenerationCompleteEvent(selection.world().getName()));
     }
 
     public void stop(final boolean cancelled) {
@@ -197,6 +229,10 @@ public class GenerationTask implements Runnable {
 
     public boolean isCancelled() {
         return cancelled;
+    }
+
+    public boolean isTurboMode() {
+        return turboMode;
     }
 
     public long getTotalTime() {

@@ -2,6 +2,7 @@ package org.popcraft.chunky.platform;
 
 import org.popcraft.chunky.ChunkyBukkit;
 import org.popcraft.chunky.integration.Integration;
+import org.popcraft.chunky.platform.Folia;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -62,5 +63,10 @@ public class BukkitServer implements Server {
     @Override
     public Config getConfig() {
         return plugin.getChunky().getConfig();
+    }
+
+    @Override
+    public boolean isTurboSupported() {
+        return Folia.isFolia();
     }
 }

@@ -73,6 +73,21 @@ public class BukkitConfig implements Config {
     }
 
     @Override
+    public int getTurboMaxWorkingCount() {
+        return plugin.getConfig().getInt("turbo-mode.max-working-count", 0);
+    }
+
+    @Override
+    public boolean isTurboSkipChunkGeneratedCheck() {
+        return plugin.getConfig().getBoolean("turbo-mode.skip-chunk-generated-check", true);
+    }
+
+    @Override
+    public int getTurboUpdateInterval() {
+        return plugin.getConfig().getInt("turbo-mode.update-interval", 30);
+    }
+
+    @Override
     public void reload() {
         plugin.reloadConfig();
     }

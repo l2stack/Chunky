@@ -75,6 +75,21 @@ public class GsonConfig implements Config {
     }
 
     @Override
+    public int getTurboMaxWorkingCount() {
+        return 0;
+    }
+
+    @Override
+    public boolean isTurboSkipChunkGeneratedCheck() {
+        return true;
+    }
+
+    @Override
+    public int getTurboUpdateInterval() {
+        return 30;
+    }
+
+    @Override
     public void reload() {
         try (final Reader reader = Files.newBufferedReader(savePath)) {
             configModel = GSON.fromJson(reader, ConfigModel.class);

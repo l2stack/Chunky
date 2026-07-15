@@ -119,6 +119,21 @@ public class SpongeConfig implements Config {
     }
 
     @Override
+    public int getTurboMaxWorkingCount() {
+        return 0;
+    }
+
+    @Override
+    public boolean isTurboSkipChunkGeneratedCheck() {
+        return true;
+    }
+
+    @Override
+    public int getTurboUpdateInterval() {
+        return 30;
+    }
+
+    @Override
     public void reload() {
         try {
             this.rootNode = configLoader.load();
