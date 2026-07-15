@@ -53,6 +53,10 @@ public final class TranslationKey {
     public static final String FORMAT_START_DISK = "format_start_disk";
     public static final String FORMAT_START_LIMIT = "format_start_limit";
     public static final String FORMAT_STARTED_ALREADY = "format_started_already";
+    public static final String FORMAT_TURBO_FOLIA_REQUIRED = "format_turbo_folia_required";
+    public static final String FORMAT_TURBO_JOIN_BLOCKED = "format_turbo_join_blocked";
+    public static final String FORMAT_TURBO_PLAYERS_ONLINE = "format_turbo_players_online";
+    public static final String FORMAT_TURBO_START = "format_turbo_start";
     public static final String FORMAT_WORLD = "format_world";
     public static final String FORMAT_WORLDBORDER_TOO_LARGE = "format_worldborder_too_large";
     public static final String HELP_BORDER = "help_border";
@@ -74,6 +78,7 @@ public final class TranslationKey {
     public static final String HELP_SILENT = "help_silent";
     public static final String HELP_SPAWN = "help_spawn";
     public static final String HELP_START = "help_start";
+    public static final String HELP_TURBO = "help_turbo";
     public static final String HELP_WORLD = "help_world";
     public static final String HELP_WORLDBORDER = "help_worldborder";
     public static final String PATTERN_CONCENTRIC = "pattern_concentric";
@@ -81,6 +86,7 @@ public final class TranslationKey {
     public static final String PATTERN_SPIRAL = "pattern_spiral";
     public static final String PATTERN_CSV = "pattern_csv";
     public static final String PATTERN_REGION = "pattern_region";
+    public static final String PATTERN_TURBO = "pattern_turbo";
     public static final String SHAPE_CIRCLE = "shape_circle";
     public static final String SHAPE_DIAMOND = "shape_diamond";
     public static final String SHAPE_ELLIPSE = "shape_ellipse";

@@ -7,8 +7,10 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.world.WorldInitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.ServicePriority;
@@ -131,6 +133,13 @@ public final class ChunkyBukkit extends JavaPlugin implements Listener {
     @EventHandler
     public void onWorldInit(final WorldInitEvent event) {
         chunky.getRegionCache().clear(event.getWorld().getName());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAsyncPlayerPreLogin(final AsyncPlayerPreLoginEvent event) {
+        if (chunky.isTurboModeActive()) {
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, translate(TranslationKey.FORMAT_TURBO_JOIN_BLOCKED));
+        }
     }
 
     private void disablePauseWhenEmptySeconds() {

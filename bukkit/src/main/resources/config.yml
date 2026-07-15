@@ -4,3 +4,10 @@ continue-on-restart: false
 force-load-existing-chunks: false
 silent: false
 update-interval: 1
+turbo-mode:
+  max-working-count: 0
+  max-per-region-in-flight: 8
+  skip-chunk-generated-check: true
+  skip-region-cache-check: true
+  skip-shape-check: true
+  update-interval: 30

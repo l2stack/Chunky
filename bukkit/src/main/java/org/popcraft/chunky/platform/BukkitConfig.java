@@ -73,6 +73,36 @@ public class BukkitConfig implements Config {
     }
 
     @Override
+    public int getTurboMaxWorkingCount() {
+        return plugin.getConfig().getInt("turbo-mode.max-working-count", 0);
+    }
+
+    @Override
+    public boolean isTurboSkipChunkGeneratedCheck() {
+        return plugin.getConfig().getBoolean("turbo-mode.skip-chunk-generated-check", true);
+    }
+
+    @Override
+    public int getTurboUpdateInterval() {
+        return plugin.getConfig().getInt("turbo-mode.update-interval", 30);
+    }
+
+    @Override
+    public int getTurboMaxPerRegionInFlight() {
+        return plugin.getConfig().getInt("turbo-mode.max-per-region-in-flight", 8);
+    }
+
+    @Override
+    public boolean isTurboSkipRegionCacheCheck() {
+        return plugin.getConfig().getBoolean("turbo-mode.skip-region-cache-check", true);
+    }
+
+    @Override
+    public boolean isTurboSkipShapeCheck() {
+        return plugin.getConfig().getBoolean("turbo-mode.skip-shape-check", true);
+    }
+
+    @Override
     public void reload() {
         plugin.reloadConfig();
     }

@@ -23,4 +23,12 @@ public interface Server {
     Optional<Player> getPlayer(String name);
 
     Config getConfig();
+
+    default boolean isTurboSupported() {
+        return false;
+    }
+
+    default TurboPlatform getTurboPlatform() {
+        return TurboPlatform.NONE;
+    }
 }
