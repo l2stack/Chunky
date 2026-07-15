@@ -14,10 +14,12 @@ import java.util.Optional;
 public class BukkitServer implements Server {
     private final ChunkyBukkit plugin;
     private final Map<String, Integration> integrations;
+    private final TurboPlatform turboPlatform;
 
     public BukkitServer(final ChunkyBukkit plugin) {
         this.plugin = plugin;
         this.integrations = new HashMap<>();
+        this.turboPlatform = Folia.isFolia() ? new BukkitTurboPlatform(plugin) : TurboPlatform.NONE;
     }
 
     @Override
@@ -67,6 +69,11 @@ public class BukkitServer implements Server {
 
     @Override
     public boolean isTurboSupported() {
-        return Folia.isFolia();
+        return turboPlatform.isAvailable();
+    }
+
+    @Override
+    public TurboPlatform getTurboPlatform() {
+        return turboPlatform;
     }
 }

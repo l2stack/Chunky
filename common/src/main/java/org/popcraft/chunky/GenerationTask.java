@@ -11,11 +11,13 @@ import org.popcraft.chunky.platform.Sender;
 import org.popcraft.chunky.shape.Shape;
 import org.popcraft.chunky.shape.ShapeFactory;
 import org.popcraft.chunky.shape.ShapeType;
+import org.popcraft.chunky.platform.TurboPlatform;
 import org.popcraft.chunky.util.ChunkCoordinate;
 import org.popcraft.chunky.util.ChunkMath;
 import org.popcraft.chunky.util.Input;
 import org.popcraft.chunky.util.Pair;
 import org.popcraft.chunky.util.RegionCache;
+import org.popcraft.chunky.util.TurboRegionPlanner;
 import org.popcraft.chunky.util.TranslationKey;
 
 import java.util.ArrayDeque;
@@ -28,6 +30,8 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 public class GenerationTask implements Runnable {
@@ -213,6 +217,82 @@ public class GenerationTask implements Runnable {
     }
 
     private void runTurbo() {
+        if (chunky.getServer().getTurboPlatform().isAvailable()) {
+            runFoliaTurbo();
+            return;
+        }
+        runTurboAsyncFallback();
+    }
+
+    private void runFoliaTurbo() {
+        final boolean forceLoadExistingChunks = chunky.getConfig().isForceLoadExistingChunks();
+        final boolean skipRegionCache = chunky.getConfig().isTurboSkipRegionCacheCheck();
+        final boolean skipShapeCheck = chunky.getConfig().isTurboSkipShapeCheck();
+        final AtomicInteger lastChunkX = new AtomicInteger();
+        final AtomicInteger lastChunkZ = new AtomicInteger();
+        final AtomicLong rateWindowStart = new AtomicLong(System.currentTimeMillis());
+        final AtomicLong rateWindowCount = new AtomicLong();
+        final AtomicBoolean reporterRunning = new AtomicBoolean(true);
+        startTime.set(System.currentTimeMillis());
+        final TurboRegionPlanner.PlanResult plan = TurboRegionPlanner.plan(
+                chunkIterator,
+                shape,
+                selection.shape(),
+                skipShapeCheck,
+                skipRegionCache,
+                forceLoadExistingChunks,
+                worldState
+        );
+        finishedChunks.addAndGet(plan.skipped());
+        final CountDownLatch finished = new CountDownLatch(1);
+        final Thread progressReporter = new Thread(() -> {
+            while (reporterRunning.get() && !stopped) {
+                try {
+                    Thread.sleep(chunky.getConfig().getTurboUpdateInterval() * 1000L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                if (stopped) {
+                    return;
+                }
+                publishTurboProgress(lastChunkX.get(), lastChunkZ.get(), rateWindowStart, rateWindowCount, false);
+            }
+        }, String.format("Chunky-%s-Turbo-Reporter", selection.world().getName()));
+        progressReporter.setDaemon(true);
+        progressReporter.start();
+        try {
+            chunky.getServer().getTurboPlatform().run(new TurboPlatform.TurboRunContext(
+                    selection.world(),
+                    plan.regionQueues(),
+                    () -> stopped,
+                    (chunkX, chunkZ) -> {
+                        finishedChunks.incrementAndGet();
+                        rateWindowCount.incrementAndGet();
+                        lastChunkX.set(chunkX);
+                        lastChunkZ.set(chunkZ);
+                        if (!skipRegionCache) {
+                            worldState.setGenerated(chunkX, chunkZ);
+                        }
+                    },
+                    finished::countDown
+            ));
+            while (!finished.await(250, TimeUnit.MILLISECONDS)) {
+                if (stopped) {
+                    break;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            stop(cancelled);
+        } finally {
+            reporterRunning.set(false);
+            progressReporter.interrupt();
+        }
+        publishTurboProgress(lastChunkX.get(), lastChunkZ.get(), rateWindowStart, rateWindowCount, true);
+    }
+
+    private void runTurboAsyncFallback() {
         final AtomicInteger inFlight = new AtomicInteger();
         final Map<Long, AtomicInteger> regionInFlight = new ConcurrentHashMap<>();
         final ArrayDeque<ChunkCoordinate> deferred = new ArrayDeque<>();

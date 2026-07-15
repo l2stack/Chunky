@@ -27,4 +27,8 @@ public interface Server {
     default boolean isTurboSupported() {
         return false;
     }
+
+    default TurboPlatform getTurboPlatform() {
+        return TurboPlatform.NONE;
+    }
 }
